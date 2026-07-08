@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>呼吸のしくみクイズ | 生命科学C</title>
+<style>
+  :root{
+    --ai:#23466E; --ai-d:#1a3450; --terra:#BC5B3C; --ink:#1E1E1E; --muted:#6E6E6E;
+    --bg:#EEF3F8; --card:#FFFFFF; --ok:#2E8B57; --ng:#C0392B; --hair:#DDE3EA;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0;}
+  body{
+    font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN",system-ui,sans-serif;
+    background:linear-gradient(160deg,#EEF3F8 0%,#E3ECF5 100%);
+    color:var(--ink); min-height:100vh; min-height:100dvh;
+    display:flex; justify-content:center; align-items:flex-start;
+  }
+  .app{width:100%; max-width:560px; padding:16px; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column;}
+  .hidden{display:none !important;}
+
+  /* ---- top bar ---- */
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;}
+  .pill{background:var(--card); border:1px solid var(--hair); border-radius:999px; padding:6px 12px; font-size:13px; font-weight:700; color:var(--ai); display:flex; align-items:center; gap:6px;}
+  .pill.score{color:var(--terra);}
+  .progress{height:8px; background:#D7E0EC; border-radius:999px; overflow:hidden; margin-bottom:16px;}
+  .progress > i{display:block; height:100%; width:0%; background:linear-gradient(90deg,var(--ai),var(--terra)); transition:width .3s;}
+
+  /* ---- cards ---- */
+  .card{background:var(--card); border:1px solid var(--hair); border-radius:18px; padding:22px; box-shadow:0 6px 20px rgba(20,40,60,.06);}
+  h1{font-size:26px; margin:.2em 0 .1em; color:var(--ai); line-height:1.25;}
+  .sub{color:var(--muted); font-size:14px; margin-bottom:18px;}
+  .lead{font-size:15px; line-height:1.7;}
+
+  input[type=text]{width:100%; padding:12px 14px; border:1.5px solid var(--hair); border-radius:12px; font-size:16px; font-family:inherit; margin:10px 0 4px;}
+  input[type=text]:focus{outline:none; border-color:var(--ai);}
+
+  .btn{display:block; width:100%; border:none; border-radius:14px; padding:16px; font-size:17px; font-weight:800; font-family:inherit; cursor:pointer; transition:transform .06s, filter .15s;}
+  .btn:active{transform:translateY(1px);}
+  .btn-primary{background:var(--ai); color:#fff;}
+  .btn-primary:hover{filter:brightness(1.06);}
+  .btn-terra{background:var(--terra); color:#fff;}
+  .btn-ghost{background:#fff; color:var(--ai); border:1.5px solid var(--ai);}
+
+  /* ---- question ---- */
+  .qmeta{display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--muted); margin-bottom:8px;}
+  .timer{font-weight:800; color:var(--ai);}
+  .timer.warn{color:var(--terra);}
+  .qtext{font-size:19px; font-weight:800; line-height:1.5; margin:2px 0 18px;}
+  .choices{display:flex; flex-direction:column; gap:10px;}
+  .choice{
+    text-align:left; background:#F6F8FB; border:1.5px solid var(--hair); border-radius:14px;
+    padding:14px 16px; font-size:16px; font-family:inherit; color:var(--ink); cursor:pointer;
+    display:flex; align-items:center; gap:12px; transition:background .12s, border-color .12s;
+  }
+  .choice .key{flex:0 0 26px; height:26px; border-radius:8px; background:var(--ai); color:#fff; font-weight:800; font-size:14px; display:flex; align-items:center; justify-content:center;}
+  .choice:hover{background:#EEF3F9;}
+  .choice.correct{background:#E8F5EE; border-color:var(--ok);}
+  .choice.correct .key{background:var(--ok);}
+  .choice.wrong{background:#FBECEA; border-color:var(--ng);}
+  .choice.wrong .key{background:var(--ng);}
+  .choice.dim{opacity:.55;}
+  .choice[disabled]{cursor:default;}
+
+  .feedback{margin-top:16px; border-radius:14px; padding:14px 16px; font-size:15px; line-height:1.6; display:none;}
+  .feedback.show{display:block;}
+  .feedback.ok{background:#E8F5EE; color:#1d6b43;}
+  .feedback.ng{background:#FBECEA; color:#9b2f22;}
+  .feedback b{display:block; margin-bottom:4px;}
+  .next-wrap{margin-top:16px;}
+
+  /* ---- result ---- */
+  .score-big{font-size:52px; font-weight:900; color:var(--terra); line-height:1; margin:6px 0;}
+  .rank{font-size:20px; font-weight:800; color:var(--ai); margin-bottom:4px;}
+  .result-stat{color:var(--muted); font-size:15px; margin-bottom:18px;}
+  .review{margin-top:8px;}
+  .review h3{font-size:15px; color:var(--ai); margin:18px 0 8px;}
+  .rev-item{border-left:4px solid var(--terra); background:#FAF6F4; border-radius:8px; padding:10px 12px; margin-bottom:8px; font-size:14px; line-height:1.55;}
+  .rev-item .rq{font-weight:700;}
+  .rev-item .ra{color:var(--ok); font-weight:700;}
+  .foot{text-align:center; color:var(--muted); font-size:12px; margin-top:auto; padding-top:18px;}
+  .emoji{font-size:1.15em;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== START ===== -->
+  <section id="start" class="screen">
+    <div class="topbar">
+      <span class="pill">🫁 生命科学C</span>
+      <span class="pill">全<span id="qcount">0</span>問</span>
+    </div>
+    <div class="card">
+      <h1>呼吸のしくみ<br>クイズ</h1>
+      <div class="sub">Human Biology 第10章 ・ 呼吸器系</div>
+      <p class="lead">
+        4択で答える、呼吸のしくみのクイズゲームです。<br>
+        すばやく正解するほど高得点！　連続正解でボーナスも。<br>
+        全<span class="qcount2">0</span>問、目安は5〜7分です。
+      </p>
+      <button class="btn btn-primary" id="startBtn" style="margin-top:12px;">スタート ▶</button>
+      <p style="font-size:12px;color:var(--muted);margin:14px 0 0;text-align:center;">
+        ※答えはこの端末の中だけで処理され、どこにも送信されません。
+      </p>
+    </div>
+    <div class="foot">生命科学C ・ Human Biology 第10章</div>
+  </section>
+
+  <!-- ===== QUIZ ===== -->
+  <section id="quiz" class="screen hidden">
+    <div class="topbar">
+      <span class="pill">問 <span id="qnow">1</span> / <span id="qtotal">0</span></span>
+      <span class="pill">🔥 <span id="streak">0</span> 連続</span>
+      <span class="pill score">⭐ <span id="score">0</span></span>
+    </div>
+    <div class="progress"><i id="bar"></i></div>
+    <div class="card">
+      <div class="qmeta">
+        <span id="tag">呼吸器系</span>
+        <span class="timer" id="timer">⏱ 25</span>
+      </div>
+      <div class="qtext" id="qtext">—</div>
+      <div class="choices" id="choices"></div>
+      <div class="feedback" id="feedback"></div>
+      <div class="next-wrap hidden" id="nextWrap">
+        <button class="btn btn-terra" id="nextBtn">次へ ▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== RESULT ===== -->
+  <section id="result" class="screen hidden">
+    <div class="topbar"><span class="pill">🏁 結果</span></div>
+    <div class="card">
+      <div style="text-align:center;">
+        <div class="rank" id="rank">—</div>
+        <div class="score-big" id="finalScore">0</div>
+        <div class="result-stat"><span id="correctN">0</span> / <span id="totalN">0</span> 点（1問1点）</div>
+        <a class="btn btn-terra" href="vitals.html" style="text-decoration:none; margin-bottom:10px;">🩺 アドバンス（術後患者）へ進む ▶</a>
+        <button class="btn btn-ghost" id="againBtn">クイズをもう一度 🔁</button>
+      </div>
+      <div class="review" id="review"></div>
+    </div>
+    <div class="foot">呼吸のしくみクイズ ・ 生命科学C</div>
+  </section>
+
+</div>
+
+<script>
+/* ======================================================================
+   問題データ  ── ここを編集すれば問題を追加・変更できます
+   q: 問題文 / choices: 選択肢 / answer: 正解の番号(0始まり) / explain: 解説
+   ====================================================================== */
+const QUESTIONS = [
+  {q:"実際に酸素と二酸化炭素の交換が行われるのはどこ？",
+   choices:["肺胞（alveoli）","気管","咽頭","喉頭"], answer:0,
+   explain:"ガス交換が行われるのは肺胞だけ。ほかは空気の通り道です。"},
+  {q:"息を吸うとき、横隔膜はどうなる？",
+   choices:["収縮して下がる","弛緩して上がる","収縮して上がる","動かない"], answer:0,
+   explain:"横隔膜が収縮して下がり胸腔が広がる→肺内圧が下がって空気が入ります。"},
+  {q:"ふだんの呼吸を最も強く調節している刺激は？",
+   choices:["CO₂（二酸化炭素）の増加","O₂の増加","O₂の減少","血糖値の上昇"], answer:0,
+   explain:"CO₂増→pH低下を化学受容器が感知。O₂の低下は補助的な刺激です。"},
+  {q:"呼吸のリズムを生む中枢がある場所は？",
+   choices:["延髄（medulla oblongata）","大脳","小脳","脊髄"], answer:0,
+   explain:"脳幹の延髄に呼吸中枢があります。"},
+  {q:"血液中で酸素を主に運ぶのは？",
+   choices:["ヘモグロビン","血しょう","血小板","白血球"], answer:0,
+   explain:"赤血球のヘモグロビンが酸素と結合して運びます（oxyhemoglobin）。"},
+  {q:"二酸化炭素の大部分は血液中でどんな形で運ばれる？",
+   choices:["重炭酸イオン（HCO₃⁻）","そのまま溶けて","ブドウ糖として","酸素と結合して"], answer:0,
+   explain:"大部分は重炭酸イオンとして血しょうに溶けて運ばれます。"},
+  {q:"気管がつぶれずに開いていられるのはなぜ？",
+   choices:["C字型の軟骨があるから","平滑筋が多いから","粘液があるから","線毛があるから"], answer:0,
+   explain:"C字型の軟骨が支えます。線毛と粘液は異物の排出役です。"},
+  {q:"飲み込むとき気管をふさいで誤嚥を防ぐのは？",
+   choices:["喉頭蓋（epiglottis）","声帯","扁桃","横隔膜"], answer:0,
+   explain:"喉頭蓋がふたをして、食物が気管に入るのを防ぎます。"},
+  {q:"肺胞がガス交換に優れている理由として正しいのは？",
+   choices:["壁が薄く、表面積が広い","壁が厚くて丈夫","数が少なく大きい","血管が少ない"], answer:0,
+   explain:"薄い壁・広い表面積・密な毛細血管で、拡散が効率的に進みます。"},
+  {q:"肺気腫（emphysema）でガス交換が低下するのはなぜ？",
+   choices:["肺胞の壁が壊れ表面積が減るから","気管が太くなるから","血液が増えるから","横隔膜が強くなるから"], answer:0,
+   explain:"肺胞壁の破壊で、ガス交換できる表面積が激減します。"},
+  {q:"「外呼吸」が起こるのはどこ？",
+   choices:["肺胞と血液の間","血液と組織の間","細胞の中","心臓の中"], answer:0,
+   explain:"外呼吸＝肺胞⇄血液。内呼吸＝血液⇄組織細胞です。"},
+  {q:"ボイルの法則：容積が大きくなると圧力は？",
+   choices:["下がる","上がる","変わらない","ゼロになる"], answer:0,
+   explain:"容積↑→圧力↓。だから胸腔を広げると空気が入ってきます。"},
+  {q:"COPDや肺がんの最大の危険因子は？",
+   choices:["喫煙","加齢","運動","花粉"], answer:0,
+   explain:"喫煙が最大の危険因子。禁煙でリスクは下げられます。"},
+  {q:"下気道に含まれるのはどれ？",
+   choices:["気管支","鼻腔","咽頭","喉頭"], answer:0,
+   explain:"鼻腔・咽頭・喉頭は上気道。気管から下（気管支など）が下気道です。"},
+  {q:"息を長く止められないのは、何がたまるから？",
+   choices:["CO₂（二酸化炭素）","O₂","窒素","水"], answer:0,
+   explain:"CO₂蓄積→pH低下を感知し、呼吸中枢が我慢を上書きして呼吸を再開させます。"},
+  {q:"ガスが拡散する向きとして正しいのは？",
+   choices:["分圧の高い方から低い方へ","分圧の低い方から高い方へ","つねに肺へ向かう","移動しない"], answer:0,
+   explain:"各ガスは自分の分圧が高い場所から低い場所へ独立に拡散します。"},
+  {q:"肺活量を正しく表すのはどれ？",
+   choices:["1回換気量＋予備吸気量＋予備呼気量","1回換気量＋残気量","残気量だけ","予備吸気量だけ"], answer:0,
+   explain:"肺活量＝1回換気量＋IRV＋ERV。残気量は含みません。"},
+  {q:"喫煙で気管の線毛が壊れると起こることは？",
+   choices:["せきや痰が増える","声が高くなる","肺活量が増える","酸素が増える"], answer:0,
+   explain:"線毛が異物を排出できず、粘液やすす（タール）が肺にたまります。"},
+];
+
+/* ======================= ゲームロジック ======================= */
+const TIME_PER_Q = 25;         // 1問の制限時間（秒）
+const BASE = 100;              // 正解の基本点
+const SPEED = 4;               // 残り1秒あたりのボーナス点
+const STREAK_BONUS = 20;       // 連続正解1つあたりのボーナス
+
+let order=[], idx=0, score=0, streak=0, correctCount=0, wrongList=[], answered=false, timer=null, timeLeft=0, curChoiceOrder=[];
+
+const $ = id => document.getElementById(id);
+function shuffle(a){a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a;}
+function show(screen){ ["start","quiz","result"].forEach(s=>$(s).classList.toggle("hidden", s!==screen)); }
+
+function initCounts(){
+  $("qcount").textContent = QUESTIONS.length;
+  document.querySelectorAll(".qcount2").forEach(e=>e.textContent = QUESTIONS.length);
+  $("qtotal").textContent = QUESTIONS.length;
+}
+
+function startGame(){
+  order = shuffle(QUESTIONS.map((_,i)=>i));
+  idx=0; score=0; streak=0; correctCount=0; wrongList=[];
+  $("score").textContent=0; $("streak").textContent=0;
+  show("quiz");
+  renderQ();
+}
+
+function renderQ(){
+  answered=false;
+  const q = QUESTIONS[order[idx]];
+  $("qnow").textContent = idx+1;
+  $("bar").style.width = ((idx)/QUESTIONS.length*100)+"%";
+  $("qtext").textContent = q.q;
+  $("feedback").className="feedback"; $("feedback").innerHTML="";
+  $("nextWrap").classList.add("hidden");
+
+  // 選択肢をシャッフル
+  curChoiceOrder = shuffle(q.choices.map((_,i)=>i));
+  const box = $("choices"); box.innerHTML="";
+  const keys=["A","B","C","D","E"];
+  curChoiceOrder.forEach((ci,pos)=>{
+    const b=document.createElement("button");
+    b.className="choice";
+    b.innerHTML='<span class="key">'+keys[pos]+'</span><span>'+q.choices[ci]+'</span>';
+    b.onclick=()=>choose(ci,b);
+    box.appendChild(b);
+  });
+
+  // タイマー
+  timeLeft=TIME_PER_Q;
+  updateTimer();
+  clearInterval(timer);
+  timer=setInterval(()=>{
+    timeLeft--; updateTimer();
+    if(timeLeft<=0){ clearInterval(timer); if(!answered) choose(-1,null); }
+  },1000);
+}
+function updateTimer(){
+  const t=$("timer"); t.textContent="⏱ "+Math.max(0,timeLeft);
+  t.classList.toggle("warn", timeLeft<=8);
+}
+
+function choose(ci, btn){
+  if(answered) return;
+  answered=true; clearInterval(timer);
+  const q = QUESTIONS[order[idx]];
+  const correct = (ci===q.answer);
+  const buttons = Array.from($("choices").children);
+
+  buttons.forEach((b,pos)=>{
+    b.disabled=true;
+    const thisCi=curChoiceOrder[pos];
+    if(thisCi===q.answer) b.classList.add("correct");
+    else if(thisCi===ci) b.classList.add("wrong");
+    else b.classList.add("dim");
+  });
+
+  const fb=$("feedback");
+  if(correct){
+    score+=1; streak++; correctCount++;
+    fb.className="feedback ok show";
+    fb.innerHTML="<b>⭕ 正解！　+1点</b>"+q.explain;
+  }else{
+    streak=0;
+    fb.className="feedback ng show";
+    const ansText = q.choices[q.answer];
+    fb.innerHTML="<b>❌ "+(ci===-1?"時間切れ":"不正解")+"</b>正解は「"+ansText+"」<br>"+q.explain;
+    wrongList.push({q:q.q, a:ansText, e:q.explain});
+  }
+  $("score").textContent=score; $("streak").textContent=streak;
+  $("bar").style.width=((idx+1)/QUESTIONS.length*100)+"%";
+  $("nextWrap").classList.remove("hidden");
+  $("nextBtn").textContent = (idx+1>=QUESTIONS.length) ? "結果を見る 🏁" : "次へ ▶";
+}
+
+function next(){
+  idx++;
+  if(idx>=QUESTIONS.length) finish();
+  else renderQ();
+}
+
+function finish(){
+  show("result");
+  $("finalScore").textContent=score;
+  $("correctN").textContent=correctCount;
+  $("totalN").textContent=QUESTIONS.length;
+  const rate=correctCount/QUESTIONS.length;
+  let rank;
+  if(rate===1) rank="🏆 パーフェクト！";
+  else if(rate>=0.8) rank="🌟 呼吸マスター";
+  else if(rate>=0.6) rank="👍 いい調子！";
+  else if(rate>=0.4) rank="📖 もう一息";
+  else rank="💪 復習してリベンジ！";
+  $("rank").textContent = rank;
+
+  const rev=$("review"); rev.innerHTML="";
+  if(wrongList.length){
+    const h=document.createElement("h3"); h.textContent="まちがえた問題の復習（"+wrongList.length+"問）"; rev.appendChild(h);
+    wrongList.forEach(w=>{
+      const d=document.createElement("div"); d.className="rev-item";
+      d.innerHTML='<div class="rq">Q. '+w.q+'</div><div class="ra">A. '+w.a+'</div><div>'+w.e+'</div>';
+      rev.appendChild(d);
+    });
+  }else{
+    const h=document.createElement("h3"); h.textContent="全問正解！すばらしい 🎉"; rev.appendChild(h);
+  }
+}
+
+$("startBtn").onclick=startGame;
+$("nextBtn").onclick=next;
+$("againBtn").onclick=startGame;
+initCounts();
+</script>
+</body>
+</html>

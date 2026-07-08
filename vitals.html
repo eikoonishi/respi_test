@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>術後患者の観察（アドバンス）| 生命科学C</title>
+<style>
+  :root{ --ai:#23466E; --terra:#BC5B3C; --ink:#1E1E1E; --muted:#6E6E6E; --hair:#DDE3EA; --card:#fff; }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{margin:0; font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN",system-ui,sans-serif;
+    background:linear-gradient(160deg,#EEF3F8,#E3ECF5); color:var(--ink); min-height:100dvh; display:flex; justify-content:center;}
+  .app{width:100%; max-width:760px; padding:14px; display:flex; flex-direction:column;}
+  .hidden{display:none !important;}
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;}
+  .pill{background:#fff; border:1px solid var(--hair); border-radius:999px; padding:6px 12px; font-size:13px; font-weight:700; color:var(--ai);}
+  .pill.score{color:var(--terra);}
+  a.back{font-size:13px; color:var(--ai); text-decoration:none; font-weight:700;}
+  .card{background:var(--card); border:1px solid var(--hair); border-radius:16px; padding:18px; box-shadow:0 6px 20px rgba(20,40,60,.06);}
+  h1{font-size:23px; color:var(--ai); margin:.1em 0 .3em;}
+  .lead{font-size:14.5px; line-height:1.7; color:#333;}
+  .btn{display:block; width:100%; border:none; border-radius:14px; padding:15px; font-size:16px; font-weight:800; font-family:inherit; cursor:pointer;}
+  .btn:active{transform:translateY(1px);}
+  .btn-primary{background:var(--ai); color:#fff;} .btn-terra{background:var(--terra); color:#fff;}
+
+  /* ---- stage: monitor(左) + video(右) ---- */
+  .stage{display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px;}
+  .monitor{flex:1 1 300px; background:#0a0f14; border-radius:14px; padding:10px; box-shadow:inset 0 0 0 1px #1b2a36;}
+  .videobox{flex:1 1 260px; background:#000; border-radius:14px; overflow:hidden; display:flex; align-items:center; justify-content:center; min-height:200px;}
+  .videobox video{width:100%; height:100%; object-fit:contain; display:block;}
+  .videocap{font-size:11px; color:var(--muted); text-align:center; margin-top:-6px; margin-bottom:10px;}
+
+  .vitals{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:8px;}
+  .vt{background:#0f1620; border-radius:8px; padding:6px 8px; border:1px solid #1b2a36;}
+  .vt .lab{font-size:10px; letter-spacing:1px; color:#7f97a8;}
+  .vt .val{font-size:24px; font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums;}
+  .vt .unit{font-size:10px; color:#7f97a8; margin-left:2px;}
+  .vt.bp{grid-column:span 2;}
+  .c-hr{color:#37e06b;} .c-spo2{color:#25d0e6;} .c-bp{color:#e6ecf2;} .c-off{color:#55636e;}
+  .warn{color:#ffb020 !important;}  /* 異常値はオレンジ表示のみ（点滅アラームなし） */
+  .nibp-note{font-size:9px; color:#7f97a8;}
+  canvas{width:100%; height:130px; display:block; border-radius:8px; background:#070b0f;}
+  .wlabels{display:flex; gap:16px; font-size:10px; color:#7f97a8; padding-top:4px;}
+
+  .caseline{font-size:13px; color:var(--ai); font-weight:700; background:#EEF3FA; border-radius:10px; padding:10px 12px; line-height:1.6; margin-bottom:12px;}
+  .qtext{font-size:17px; font-weight:800; line-height:1.5; margin:2px 0 14px;}
+  .choices{display:flex; flex-direction:column; gap:9px;}
+  .choice{text-align:left; background:#F6F8FB; border:1.5px solid var(--hair); border-radius:12px; padding:12px 14px; font-size:15px; font-family:inherit; color:var(--ink); cursor:pointer; display:flex; gap:10px; align-items:center;}
+  .choice .key{flex:0 0 24px; height:24px; border-radius:7px; background:var(--ai); color:#fff; font-weight:800; font-size:13px; display:flex; align-items:center; justify-content:center;}
+  .choice.correct{background:#E8F5EE; border-color:#2E8B57;} .choice.correct .key{background:#2E8B57;}
+  .choice.wrong{background:#FBECEA; border-color:#C0392B;} .choice.wrong .key{background:#C0392B;}
+  .choice.dim{opacity:.55;} .choice[disabled]{cursor:default;}
+  .feedback{margin-top:14px; border-radius:12px; padding:12px 14px; font-size:14.5px; line-height:1.65; display:none;}
+  .feedback.show{display:block;} .feedback.ok{background:#E8F5EE; color:#1d6b43;} .feedback.ng{background:#FBECEA; color:#9b2f22;}
+  .feedback b{display:block; margin-bottom:4px;}
+  .next-wrap{margin-top:14px;}
+  .score-big{font-size:46px; font-weight:900; color:var(--terra); line-height:1;}
+  .rank{font-size:19px; font-weight:800; color:var(--ai);}
+  .foot{text-align:center; color:var(--muted); font-size:12px; margin-top:auto; padding-top:16px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- START -->
+  <section id="start">
+    <div class="topbar"><span class="pill">🩺 アドバンス</span><a class="back" href="index.html">← クイズに戻る</a></div>
+    <div class="card">
+      <h1>術後患者の観察</h1>
+      <p class="lead">
+        全身麻酔の手術を終えて病棟に戻ってきた患者さん。<br>
+        あなたは様子を見に来た<b>研修医</b>です。モニターと患者の呼吸をよく見て、
+        問題点・原因・対応を考えましょう。<br>（全3問）
+      </p>
+      <button class="btn btn-primary" id="startBtn" style="margin-top:12px;">はじめる ▶</button>
+    </div>
+    <div class="foot">生命科学C ・ 呼吸の応用（全身麻酔と呼吸中枢）</div>
+  </section>
+
+  <!-- GAME -->
+  <section id="game" class="hidden">
+    <div class="topbar">
+      <span class="pill">問 <span id="qnow">1</span>/3</span>
+      <span class="pill score">⭐ <span id="score">0</span></span>
+      <a class="back" href="index.html">← 戻る</a>
+    </div>
+
+    <div class="stage">
+      <div class="monitor">
+        <div class="vitals">
+          <div class="vt"><div class="lab">HR</div><div class="val c-hr" id="v-hr">72</div><span class="unit">bpm</span></div>
+          <div class="vt"><div class="lab">SpO₂</div><div class="val c-spo2" id="v-spo2">90</div><span class="unit">%</span></div>
+          <div class="vt"><div class="lab">EtCO₂</div><div class="val c-off">– –</div><span class="unit">未装着</span></div>
+          <div class="vt bp"><div class="lab">NIBP <span class="nibp-note">（5分毎）</span></div><div class="val c-bp" id="v-bp">138/82</div><span class="unit" id="bp-unit">mmHg</span></div>
+          <div class="vt"><div class="lab">時刻</div><div class="val c-bp" id="v-clock" style="font-size:19px;">--:--</div></div>
+        </div>
+        <canvas id="scope"></canvas>
+        <div class="wlabels"><span style="color:#37e06b;">ECG</span><span style="color:#25d0e6;">SpO₂ pleth</span></div>
+      </div>
+      <div class="videobox">
+        <video id="vid" src="postop-breathing.mp4" muted loop playsinline preload="auto"></video>
+      </div>
+    </div>
+    <div class="videocap">▲ 患者の呼吸のようす（リピート再生）</div>
+
+    <div class="card">
+      <div class="caseline" id="caseline"></div>
+      <div class="qtext" id="qtext">—</div>
+      <div class="choices" id="choices"></div>
+      <div class="feedback" id="feedback"></div>
+      <div class="next-wrap hidden" id="nextWrap"><button class="btn btn-terra" id="nextBtn">次へ ▶</button></div>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section id="result" class="hidden">
+    <div class="topbar"><span class="pill">🏁 結果</span><a class="back" href="index.html">← クイズへ</a></div>
+    <div class="card" style="text-align:center;">
+      <div class="rank" id="rank">—</div>
+      <div class="score-big" id="finalScore">0</div>
+      <div style="color:var(--muted);margin-bottom:8px;"><span id="cN">0</span>/3 問 正解</div>
+      <div style="font-size:13px;color:#444;line-height:1.7;background:#F3F6FA;border-radius:10px;padding:12px;margin:10px 0 16px;text-align:left;">
+        <b>まとめ：</b>全身麻酔の後は、麻酔薬で延髄の呼吸中枢が抑えられ、CO₂貯留や低酸素による呼吸ドライブが働かない。また、術中は同じ姿勢であるため、背中側の肺は潰れていることも多い。これを<b>無気肺</b>という（肺胞が潰れるとガス交換ができない）。患者さんは、目を開けて会話ができていても、すぐにまた眠ってしまうことも多い（会話の内容も覚えていないこともある）。術後３時間程度で、意識は、はっきりして、呼吸も通常通りに戻る。
+      </div>
+      <button class="btn btn-primary" id="againBtn">もう一度 🔁</button>
+    </div>
+    <div class="foot">術後患者の観察 ・ 生命科学C</div>
+  </section>
+
+</div>
+
+<script>
+/* ============================================================
+   症例設定 ── ここを編集できます
+   手術名は歯科でも全身麻酔で行うものの一例。学生に合わせて変更可。
+   例）口腔がんの手術／埋伏智歯（親知らず）の抜歯／顎変形症手術／
+       口腔顎顔面外傷の手術／障害のある方の歯科治療 など
+   ============================================================ */
+const SURGERY = "口腔がんの手術";
+const CASE = {
+  intro: "72歳男性。全身麻酔で"+SURGERY+"を受け、無事に病棟へ戻ってきた。あなたは様子を見に来た研修医。",
+  hr:72, spo2:90, bp:"138/82",
+  questions:[
+    { q:"この患者の問題点は？",
+      choices:["SpO₂ が低い（90%）","心拍数が速すぎる","血圧が高すぎる","脈がまったくない"], answer:0,
+      explain:"SpO₂ 90% は低め（正常は96%以上が目安）。HR・血圧は正常範囲で、まず気づくべきは酸素飽和度の低下です。"},
+    { q:"なぜこの状態になっていると考えられる？",
+      choices:["麻酔薬で呼吸中枢が抑えられ、換気が低下しているから","大量に出血しているから","気道が異物で完全にふさがれているから","たくさん運動したから"], answer:0,
+      explain:"全身麻酔薬の残存効果で延髄の呼吸中枢が抑えられ、呼吸が浅く・遅くなってCO₂がたまる。ふだんは強い刺激のはずの低酸素でも、呼吸ドライブが十分に働きません。"},
+    { q:"まず何をすべき？（今、自発呼吸はある）",
+      choices:["酸素を投与して観察する","何もせず様子を見る","水を飲ませる","すぐ歩かせる"], answer:0,
+      explain:"自発呼吸があるので、まず酸素投与で低酸素を補正。一般に、全身麻酔後３時間程度は酸素投与が必要。血圧・呼吸数・SpO₂・意識をしっかり観察する。"},
+  ]
+};
+
+/* ===== 波形（ECG + SpO₂ pleth）===== */
+function gauss(p,c,w,a){const d=p-c;return a*Math.exp(-(d*d)/(2*w*w));}
+function ecg(p){return gauss(p,0.16,0.022,0.13)+gauss(p,0.25,0.010,1.0)-gauss(p,0.225,0.008,0.18)-gauss(p,0.275,0.010,0.28)+gauss(p,0.42,0.045,0.28);}
+function pleth(p){return gauss(p,0.28,0.10,1.0)+gauss(p,0.55,0.07,0.22);}
+
+let cv,ctx,W,Hc,dpr,raf=null,t0=null,cur={hr:72};
+function setupCanvas(){cv=document.getElementById("scope");dpr=Math.min(window.devicePixelRatio||1,2);const w=cv.clientWidth,h=cv.clientHeight;cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);ctx=cv.getContext("2d");ctx.setTransform(dpr,0,0,dpr,0,0);W=w;Hc=h;}
+function grid(){ctx.fillStyle="#070b0f";ctx.fillRect(0,0,W,Hc);ctx.strokeStyle="rgba(40,70,90,.28)";ctx.lineWidth=1;for(let x=0;x<W;x+=24){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,Hc);ctx.stroke();}for(let y=0;y<Hc;y+=24){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}}
+function lane(fn,freq,color,baseY,amp,tSec){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.lineJoin="round";ctx.beginPath();const pps=70;for(let x=0;x<=W;x++){const time=tSec-(W-x)/pps;const ph=((time*freq)%1+1)%1;const y=baseY-fn(ph)*amp;if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.stroke();}
+function loop(ts){if(t0===null)t0=ts;const tSec=(ts-t0)/1000;grid();const half=Hc/2;const hrF=cur.hr/60;lane(ecg,hrF,"#37e06b",half*0.72,half*0.6,tSec);lane(pleth,hrF,"#25d0e6",half+half*0.55,half*0.5,tSec);raf=requestAnimationFrame(loop);}
+
+/* ===== ゲーム進行 ===== */
+const $=id=>document.getElementById(id);
+let qi=0,score=0,correct=0,answered=false,corder=[],nibpTimer=null,clockTimer=null,clockMin=0;
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function screen(s){["start","game","result"].forEach(x=>$(x).classList.toggle("hidden",x!==s));}
+
+function start(){
+  qi=0;score=0;correct=0;$("score").textContent=0;
+  screen("game");
+  // vitals
+  $("v-hr").textContent=CASE.hr; $("v-spo2").textContent=CASE.spo2; $("v-bp").textContent=CASE.bp;
+  $("v-spo2").classList.add("warn");   // SpO2低下を点滅で強調
+  cur.hr=CASE.hr;
+  // video
+  const v=$("vid"); v.play().catch(()=>{});
+  // canvas
+  if(!cv) setupCanvas();
+  if(!raf){t0=null;raf=requestAnimationFrame(loop);}
+  // NIBP 5分毎の演出（デモ用に短縮：約40秒ごとに再測定）
+  clearInterval(nibpTimer);
+  nibpTimer=setInterval(()=>{ $("v-bp").textContent="測定中…"; setTimeout(()=>{
+    const sys=134+Math.floor(Math.random()*10), dia=80+Math.floor(Math.random()*8);
+    $("v-bp").textContent=sys+"/"+dia;
+  },1800); },40000);
+  // 時計
+  clockMin=0; updateClock(); clearInterval(clockTimer);
+  clockTimer=setInterval(()=>{clockMin++;updateClock();},1000);
+  render();
+}
+function updateClock(){const h=9,m=clockMin;$("v-clock").textContent=String(h).padStart(2,"0")+":"+String(m%60).padStart(2,"0");}
+
+function render(){
+  answered=false;
+  const item=CASE.questions[qi];
+  $("qnow").textContent=qi+1;
+  $("caseline").textContent=CASE.intro;
+  $("qtext").textContent=item.q;
+  $("feedback").className="feedback"; $("feedback").innerHTML="";
+  $("nextWrap").classList.add("hidden");
+  corder=shuffle(item.choices.map((_,i)=>i));
+  const box=$("choices"); box.innerHTML=""; const keys=["A","B","C","D"];
+  corder.forEach((ci,pos)=>{const b=document.createElement("button");b.className="choice";b.innerHTML='<span class="key">'+keys[pos]+'</span><span>'+item.choices[ci]+'</span>';b.onclick=()=>choose(ci);box.appendChild(b);});
+}
+function choose(ci){
+  if(answered)return; answered=true;
+  const item=CASE.questions[qi]; const ok=(ci===item.answer);
+  Array.from($("choices").children).forEach((b,pos)=>{b.disabled=true;const t=corder[pos];if(t===item.answer)b.classList.add("correct");else if(t===ci)b.classList.add("wrong");else b.classList.add("dim");});
+  const fb=$("feedback");
+  if(ok){score+=1;correct++;fb.className="feedback ok show";fb.innerHTML="<b>⭕ 正解！ +1点</b>"+item.explain;}
+  else{fb.className="feedback ng show";fb.innerHTML="<b>❌ 不正解</b>正解は「"+item.choices[item.answer]+"」<br>"+item.explain;}
+  $("score").textContent=score;
+  $("nextWrap").classList.remove("hidden");
+  $("nextBtn").textContent=(qi+1>=CASE.questions.length)?"結果を見る 🏁":"次へ ▶";
+}
+function next(){qi++; if(qi>=CASE.questions.length)finish(); else render();}
+function finish(){
+  screen("result");
+  if(raf){cancelAnimationFrame(raf);raf=null;}
+  clearInterval(nibpTimer); clearInterval(clockTimer);
+  $("finalScore").textContent=score; $("cN").textContent=correct;
+  const r=correct/3;
+  $("rank").textContent=r===1?"🏆 完璧！研修医合格":r>=0.66?"🩺 いい観察！":"📖 もう一度チャレンジ";
+}
+window.addEventListener("resize",()=>{if(cv)setupCanvas();});
+$("startBtn").onclick=start; $("nextBtn").onclick=next; $("againBtn").onclick=start;
+</script>
+</body>
+</html>
